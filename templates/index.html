@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CardioPulse AI — ECG Arrhythmia Detection Engine</title>
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    <!-- Chart.js CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <div class="app-container">
+        <!-- Top Navbar -->
+        <header class="navbar">
+            <div class="brand">
+                <div class="pulse-icon">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M22 12h-4l-3 9L9 3l-3 9H2"/>
+                    </svg>
+                </div>
+                <div class="brand-text">
+                    <h1>CardioPulse AI</h1>
+                    <span>Hybrid CNN + LSTM Arrhythmia Diagnostic Engine</span>
+                </div>
+            </div>
+
+            <div class="system-stats">
+                <div class="stat-badge">
+                    <span class="stat-label">Model Accuracy</span>
+                    <span class="stat-value highlight-cyan">96.62%</span>
+                </div>
+                <div class="stat-badge">
+                    <span class="stat-label">Macro F1-Score</span>
+                    <span class="stat-value highlight-purple">97.4%</span>
+                </div>
+                <div class="stat-badge">
+                    <span class="stat-label">Dataset</span>
+                    <span class="stat-value">MIT-BIH (AAMI)</span>
+                </div>
+                <div class="status-indicator">
+                    <span class="dot online"></span> System Ready
+                </div>
+            </div>
+        </header>
+
+        <!-- Main Dashboard Layout -->
+        <main class="dashboard-grid">
+            <!-- Left Panel: Input & Signal Controls -->
+            <section class="panel input-panel">
+                <div class="panel-header">
+                    <h2><span class="icon">⚡</span> Signal & Chart Input</h2>
+                    <p>Provide a printed ECG image scan or test pre-loaded MIT-BIH cardiac signals.</p>
+                </div>
+
+                <!-- Input Mode Selector Tabs -->
+                <div class="tab-controls">
+                    <button class="tab-btn active" id="tab-presets-btn" onclick="switchTab('presets')">
+                        <span>📊</span> Preset Test Signals
+                    </button>
+                    <button class="tab-btn" id="tab-image-btn" onclick="switchTab('image')">
+                        <span>📷</span> ECG Image Digitizer (CV)
+                    </button>
+                </div>
+
+                <!-- Tab 1: Preset Beats -->
+                <div class="tab-content active" id="tab-presets">
+                    <div class="section-title">Select MIT-BIH Beat Category:</div>
+                    <div class="preset-buttons-grid" id="preset-buttons">
+                        <div class="loading-spinner">Loading sample heartbeats...</div>
+                    </div>
+                </div>
+
+                <!-- Tab 2: Image Scan Digitizer -->
+                <div class="tab-content" id="tab-image">
+                    <div class="upload-zone" id="drop-zone">
+                        <input type="file" id="file-input" accept="image/*" onchange="handleFileSelect(event)">
+                        <div class="upload-icon">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"/>
+                            </svg>
+                        </div>
+                        <h3>Drag & drop ECG Paper Scan</h3>
+                        <p>Supports PNG, JPG, JPEG (Grayscale waveform chart)</p>
+                        <button class="btn btn-secondary" onclick="document.getElementById('file-input').click()">Browse Image</button>
+                    </div>
+                    <div class="file-preview-card" id="file-preview" style="display: none;">
+                        <img id="preview-img" src="" alt="ECG Scan Preview">
+                        <div class="preview-info">
+                            <span id="file-name">filename.png</span>
+                            <button class="btn btn-primary btn-sm" id="digitize-btn" onclick="uploadAndDigitize()">
+                                Run CV Engine & Classify
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Processing Pipeline Metadata -->
+                <div class="pipeline-info-card">
+                    <div class="card-title">Preprocessing & Hardware Pipeline</div>
+                    <ul class="pipeline-steps">
+                        <li><span class="step-num">1</span> <strong>Butterworth Bandpass Filter:</strong> 0.5 Hz – 45.0 Hz (4th Order)</li>
+                        <li><span class="step-num">2</span> <strong>Resampling & Normalization:</strong> 300 Points Z-Score `(x - μ)/σ`</li>
+                        <li><span class="step-num">3</span> <strong>Inference Architecture:</strong> 3x 1D-CNN + 64-unit LSTM</li>
+                    </ul>
+                </div>
+            </section>
+
+            <!-- Right Panel: Real-time Visualization & Classification -->
+            <section class="panel visualization-panel">
+                <div class="panel-header flex-between">
+                    <div>
+                        <h2><span class="icon">📈</span> Live ECG Waveform Signal</h2>
+                        <p>Digitized 300-sample voltage window centered around R-peak</p>
+                    </div>
+                    <span class="badge badge-info" id="signal-source-badge">Preset Signal</span>
+                </div>
+
+                <!-- Waveform Canvas Wrapper -->
+                <div class="chart-container">
+                    <canvas id="ecgChart"></canvas>
+                </div>
+
+                <!-- Prediction Diagnosis Display -->
+                <div class="diagnosis-card" id="diagnosis-card">
+                    <div class="diagnosis-header">
+                        <div class="class-meta">
+                            <span class="meta-label">Predicted Arrhythmia Category</span>
+                            <h3 id="pred-title">Normal Beat</h3>
+                            <p id="pred-desc" class="desc-text">Normal cardiac rhythm</p>
+                        </div>
+                        <div class="confidence-badge" id="risk-badge">
+                            <span class="risk-level" id="risk-level">LOW RISK</span>
+                            <div class="conf-value" id="pred-confidence">99.8%</div>
+                            <span class="conf-label">Confidence</span>
+                        </div>
+                    </div>
+
+                    <!-- 5 AAMI Class Confidence Progress Bars -->
+                    <div class="breakdown-section">
+                        <div class="section-title">AAMI Category Probability Distribution:</div>
+                        <div class="bars-container" id="probability-bars">
+                            <!-- Injected dynamically via JS -->
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </main>
+
+        <!-- Footer -->
+        <footer class="footer">
+            <p>Heart Disease & ECG Arrhythmia Classification System • Powered by TensorFlow 2.x & OpenCV • Developed with Antigravity</p>
+        </footer>
+    </div>
+
+    <script src="{{ url_for('static', filename='app.js') }}"></script>
+</body>
+</html>

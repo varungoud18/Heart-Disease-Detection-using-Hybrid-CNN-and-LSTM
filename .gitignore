@@ -65,16 +65,13 @@ venv.bak/
 .vscode/
 .idea/
 
-# Dataset & Large Files
-dataset/
-*.npy
-*.npz
-
-# Model weights
-*.h5
-*.keras
-*.ckpt
-*.weights
+# Model weights & datasets (Include model for Vercel deployment)
+!models/heart_disease_cnn_lstm.h5
+!heart_disease_cnn_lstm.h5
+!X_test.npy
+!y_test.npy
+!data/X_test.npy
+!data/y_test.npy
 
 # Local evaluation/inference outputs at the root (can be generated locally)
 evaluation_report.txt
