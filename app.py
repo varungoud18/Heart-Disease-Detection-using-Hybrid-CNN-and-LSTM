@@ -69,25 +69,52 @@ def index():
 
 @app.route('/api/sample-beats', methods=['GET'])
 def get_sample_beats():
-    """Returns 1 sample beat for each of the 5 AAMI classes from the test set."""
-    if X_TEST is None or Y_TEST is None:
-        return jsonify({'error': 'Test dataset not available on server.'}), 404
-        
+    """Returns 1 sample beat for each of the 5 AAMI classes from dataset or test_images."""
     samples = []
-    for class_id in range(5):
-        indices = np.where(Y_TEST == class_id)[0]
-        if len(indices) > 0:
-            idx = int(indices[0])
-            signal_data = X_TEST[idx].flatten().tolist()
-            info = CLASS_NAMES[class_id]
-            samples.append({
-                'class_id': class_id,
-                'code': info['code'],
-                'name': info['name'],
-                'risk': info['risk'],
-                'color': info['color'],
-                'signal': signal_data
-            })
+    
+    if X_TEST is not None and Y_TEST is not None:
+        for class_id in range(5):
+            indices = np.where(Y_TEST == class_id)[0]
+            if len(indices) > 0:
+                idx = int(indices[0])
+                signal_data = X_TEST[idx].flatten().tolist()
+                info = CLASS_NAMES[class_id]
+                samples.append({
+                    'class_id': class_id,
+                    'code': info['code'],
+                    'name': info['name'],
+                    'risk': info['risk'],
+                    'color': info['color'],
+                    'signal': signal_data
+                })
+        return jsonify({'samples': samples})
+        
+    # Fallback to test_images sample charts if .npy files are omitted for git push
+    sample_files = {
+        0: 'sample_N_Normal_Beat.png',
+        1: 'sample_S_Supraventricular_Beat.png',
+        2: 'sample_V_Ventricular_Ectopic_Beat.png',
+        3: 'sample_F_Fusion_Beat.png',
+        4: 'sample_Q_Unknown_Beat.png'
+    }
+    
+    for class_id, fname in sample_files.items():
+        img_path = os.path.join(ROOT_DIR, 'test_images', fname)
+        info = CLASS_NAMES[class_id]
+        if os.path.exists(img_path):
+            try:
+                _, sig, _ = extract_ecg_from_image(img_path, target_length=300)
+                samples.append({
+                    'class_id': class_id,
+                    'code': info['code'],
+                    'name': info['name'],
+                    'risk': info['risk'],
+                    'color': info['color'],
+                    'signal': sig.tolist()
+                })
+            except Exception:
+                pass
+                
     return jsonify({'samples': samples})
 
 @app.route('/api/predict-signal', methods=['POST'])

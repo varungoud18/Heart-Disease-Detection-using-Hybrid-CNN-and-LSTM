@@ -65,13 +65,14 @@ venv.bak/
 .vscode/
 .idea/
 
-# Model weights & datasets (Include model for Vercel deployment)
+# Large Dataset Binary Arrays (Ignored to prevent 100MB+ Git upload hangs)
+*.npy
+*.npz
+dataset/
+
+# Model weights (Included for Vercel deployment - 1.2MB)
 !models/heart_disease_cnn_lstm.h5
 !heart_disease_cnn_lstm.h5
-!X_test.npy
-!y_test.npy
-!data/X_test.npy
-!data/y_test.npy
 
 # Local evaluation/inference outputs at the root (can be generated locally)
 evaluation_report.txt
